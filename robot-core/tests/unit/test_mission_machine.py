@@ -228,3 +228,80 @@ def test_thirty_seven_phases_defined() -> None:
     assert len(Phase) == 37
     assert Phase.CONNECTOR_STUCK == "CONNECTOR_STUCK"
     assert Phase.ABORT_UNPLUG == "ABORT_UNPLUG"
+
+
+def test_abnormal_boot_trace_requires_confirm_and_ack(clock) -> None:
+    """REQ-MIS-014, REQ-MIS-020: crash-while-plugged blocks auto-idle until cleared."""
+    from robot_core.recording.journal import BootTrace, SafeHoldConnectorReason
+
+    trace = BootTrace(
+        clean_shutdown=False,
+        connector_in_inlet=True,
+        reason=SafeHoldConnectorReason.CRASH_PLUGGED,
+        record=None,
+    )
+    machine = MissionMachine(clock, boot_trace=trace)
+    machine.complete_boot()
+
+    assert machine.step(evidence()) is None
+    assert machine.phase is Phase.SAFE_HOLD
+    assert machine.connector_in_inlet is True
+    assert machine.connector_reason == "safehold.crash_plugged"
+    assert machine.acknowledged is False
+
+    ok, transition, code = machine.ack_safe_hold()
+    assert not ok
+    assert transition is None
+    assert code == "cmd.safehold.blocked"
+
+    confirmed, c_code = machine.confirm_connector_out()
+    assert confirmed and c_code is None
+    ok2, trans2, code2 = machine.ack_safe_hold()
+    assert ok2 and code2 is None
+    assert trans2 is not None and trans2.phase is Phase.S0_IDLE
+
+
+def test_abort_retract_redirects_to_abort_unplug_when_plugged(clock) -> None:
+    """REQ-MIS-023: ABORT_RETRACT with connector_in_inlet redirects via ABORT_UNPLUG."""
+    machine = idle(clock)
+    machine.set_connector_in_inlet(True)
+
+    transition = machine.request_abort(Reason.ABORT_RETRACT_BODY_CONTACT)
+    assert transition is not None
+    assert transition.phase is Phase.ABORT_UNPLUG
+    assert transition.code is Reason.ABORT_UNPLUG_CONNECTOR_IN_INLET
+
+
+def test_hold_pauses_phase_timer_and_resume_unpauses(clock) -> None:
+    """REQ-MIS-006: HOLD freezes time_in_phase_s and Resume continues it."""
+    from robot_core.mission.machine import SupervisionLevel
+
+    machine = idle(clock)
+    clock.advance(1.5)
+    assert machine.time_in_phase_s == 1.5
+
+    assert machine.apply_hold_command() is True
+    assert machine.supervision_level is SupervisionLevel.HOLD
+    assert machine.speed_factor == 0.0
+    clock.advance(4.0)
+    assert machine.time_in_phase_s == 1.5
+
+    ok, trans, code = machine.apply_resume_command()
+    assert ok and trans is None and code is None
+    assert machine.supervision_level is SupervisionLevel.OK
+    clock.advance(2.0)
+    assert machine.time_in_phase_s == 3.5
+
+
+def test_connector_stuck_latches_and_clears_via_ack_stuck(clock) -> None:
+    """CONNECTOR_STUCK refuses step/safe_hold until operator calls ack_stuck."""
+    machine = idle(clock)
+    trans = machine.enter_connector_stuck(Reason.CONNECTOR_STUCK_AXIAL_FORCE)
+    assert trans is not None and trans.phase is Phase.CONNECTOR_STUCK
+
+    assert machine.force_safe_hold(Reason.SAFE_HOLD_ARM_DATA) is None
+    assert machine.phase is Phase.CONNECTOR_STUCK
+
+    ok, cleared_trans, code = machine.ack_stuck()
+    assert ok and code is None
+    assert cleared_trans is not None and cleared_trans.phase is Phase.SAFE_HOLD

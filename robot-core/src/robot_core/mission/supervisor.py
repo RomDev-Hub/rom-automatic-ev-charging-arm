@@ -15,15 +15,15 @@ from robot_core.ports.arm import ArmPort, ArmState
 
 # Fixed by the stow pose definition in docs/requirements/mission-motion-arm.md.
 STOW_TOLERANCE_RAD = 0.12
-HOLDS_ARM_STILL = frozenset({Phase.SAFE_HOLD, Phase.SAFE_STOP})
+HOLDS_ARM_STILL = frozenset({Phase.SAFE_HOLD, Phase.SAFE_STOP, Phase.CONNECTOR_STUCK})
 
 
 class Supervisor:
     """Runs one supervision tick per call; the caller owns the loop and its period.
 
     Arm data that is stale (older than `max_arm_data_age_s`), missing or faulted
-    forces SAFE_HOLD (REQ-MOT-024); in SAFE_HOLD and SAFE_STOP, every tick asks the
-    arm to stop (REQ-MIS-015, REQ-MOT-015).
+    forces SAFE_HOLD (REQ-MOT-024); in SAFE_HOLD, SAFE_STOP, CONNECTOR_STUCK, or
+    operator Hold, every tick asks the arm to stop (REQ-MIS-015, REQ-MOT-015).
     """
 
     def __init__(
@@ -48,7 +48,7 @@ class Supervisor:
         `chk.motion_port` always comes from the arm port itself.
         """
         transition = self._machine.step(self._snapshot(evidence))
-        if self._machine.phase in HOLDS_ARM_STILL:
+        if self._machine.phase in HOLDS_ARM_STILL or self._machine.is_held:
             self._arm.stop()  # refused while the link is down, so sent every tick
         return transition
 
@@ -60,6 +60,17 @@ class Supervisor:
         """
         self._arm.stop()
         return self._machine.apply_stop_command()
+
+    def request_hold(self) -> bool:
+        """Stop current arm motion at once and engage operator Hold pause."""
+        self._arm.stop()
+        return self._machine.apply_hold_command()
+
+    def request_resume(
+        self, *, estop_latched: bool = False
+    ) -> tuple[bool, Transition | None, str | None]:
+        """Clear operator Hold or exit SAFE_STOP when hardware permits."""
+        return self._machine.apply_resume_command(estop_latched=estop_latched)
 
     def arm_data_fault(self) -> PortCode | None:
         """Code telling why the arm data cannot be trusted now; None when it can."""
