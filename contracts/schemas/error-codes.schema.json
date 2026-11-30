@@ -308,7 +308,8 @@
         { "const": "sim.fault.lock_pin_jam", "x-kind": "warning", "x-i18n-key": "sim.fault.lock_pin_jam", "x-text": { "vi": "Giả lập kẹt chốt khoá khi cắm", "en": "Simulated lock pin jam on insertion" } },
         { "const": "sim.fault.unlock_jam", "x-kind": "warning", "x-i18n-key": "sim.fault.unlock_jam", "x-text": { "vi": "Giả lập kẹt chốt khoá khi sạc xong", "en": "Simulated lock jam after charging" } },
         { "const": "sim.fault.inlet_overheat", "x-kind": "warning", "x-i18n-key": "sim.fault.inlet_overheat", "x-text": { "vi": "Giả lập quá nhiệt chân sạc", "en": "Simulated inlet overheat" } },
-        { "const": "sim.fault.human_intrusion", "x-kind": "warning", "x-i18n-key": "sim.fault.human_intrusion", "x-text": { "vi": "Giả lập người vào vùng dừng", "en": "Simulated person in the stop zone" } }
+        { "const": "sim.fault.human_intrusion", "x-kind": "warning", "x-i18n-key": "sim.fault.human_intrusion", "x-text": { "vi": "Giả lập người vào vùng dừng", "en": "Simulated person in the stop zone" } },
+        { "const": "sim.fault.contactor_weld", "x-kind": "warning", "x-i18n-key": "sim.fault.contactor_weld", "x-text": { "vi": "Giả lập hàn dính contactor DC", "en": "Simulated welded DC contactor" } }
       ]
     },
     "cfg": {
