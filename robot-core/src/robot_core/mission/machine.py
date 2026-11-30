@@ -11,9 +11,42 @@ class Phase(StrEnum):
     """Phases of the mission state machine, named as in contracts/asyncapi.yaml."""
 
     BOOT = "BOOT"
-    SAFE_HOLD = "SAFE_HOLD"
     S0_IDLE = "S0_IDLE"
+    S1_VEHICLE_APPROACHING = "S1_VEHICLE_APPROACHING"
+    S2_VEHICLE_SETTLING = "S2_VEHICLE_SETTLING"
+    DRIVER_EGRESS = "DRIVER_EGRESS"
+    BAY_CLEAR = "BAY_CLEAR"
+    S3_IDENTIFYING = "S3_IDENTIFYING"
+    S4_SESSION_AUTHORIZING = "S4_SESSION_AUTHORIZING"
+    S5_LID_REQUEST = "S5_LID_REQUEST"
+    S6_PRECHECK = "S6_PRECHECK"
+    S7_ARM_TRANSIT = "S7_ARM_TRANSIT"
+    S8_PORT_SEARCH = "S8_PORT_SEARCH"
+    S9_PORT_REFINE = "S9_PORT_REFINE"
+    S10_ALIGN = "S10_ALIGN"
+    S11_INSERT = "S11_INSERT"
+    S12_SEAT_VERIFY = "S12_SEAT_VERIFY"
+    S13_LOCK = "S13_LOCK"
+    S14_HANDSHAKE = "S14_HANDSHAKE"
+    S15_CHARGING = "S15_CHARGING"
+    S16_STOPPING = "S16_STOPPING"
+    S17_UNLOCK_WAIT = "S17_UNLOCK_WAIT"
+    S18_EXTRACT = "S18_EXTRACT"
+    S19_RETRACT_STOW = "S19_RETRACT_STOW"
+    S20_POST_CHARGE = "S20_POST_CHARGE"
+    S21_VEHICLE_DEPARTING = "S21_VEHICLE_DEPARTING"
+    SAFE_HOLD = "SAFE_HOLD"
+    RETRY_SEARCH = "RETRY_SEARCH"
+    RETRY_INSERT = "RETRY_INSERT"
+    ABORT_UNPLUG = "ABORT_UNPLUG"
+    ABORT_RETRACT = "ABORT_RETRACT"
+    CONNECTOR_STUCK = "CONNECTOR_STUCK"
     SAFE_STOP = "SAFE_STOP"
+    HUMAN_PRESENT_PAUSE = "HUMAN_PRESENT_PAUSE"
+    WEATHER_HOLD = "WEATHER_HOLD"
+    CALIBRATION_BLOCKED = "CALIBRATION_BLOCKED"
+    MAINTENANCE = "MAINTENANCE"
+    SESSION_FAILED = "SESSION_FAILED"
 
 
 class Reason(StrEnum):
@@ -22,7 +55,48 @@ class Reason(StrEnum):
     BOOT_READY = "fsm.boot.ready"
     IDLE_AFTER_SAFE_HOLD = "fsm.idle.after_safe_hold"
     SAFE_HOLD_ARM_DATA = "fsm.safe_hold.arm_data"
+    SAFE_HOLD_RAIL_DATA = "fsm.safe_hold.rail_data"
+    SAFE_HOLD_IO_DATA = "fsm.safe_hold.io_data"
+    SAFE_HOLD_FORCE_DATA = "fsm.safe_hold.force_data"
+    SAFE_HOLD_EXIT_REFUSED = "fsm.safe_hold.exit_refused"
+    ESTOP = "fsm.safe_stop.estop"
     STOP_COMMAND = "fsm.safe_stop.stop_command"
+    WATCHDOG = "fsm.safe_stop.watchdog"
+    HUMAN_PRESENT_PAUSE = "fsm.human_present_pause"
+    WEATHER_HOLD = "fsm.weather_hold"
+    CALIBRATION_BLOCKED = "fsm.calibration_blocked"
+    S5_NO_AUTH_BACKEND = "fsm.s5.no_auth_backend"
+    RETRY_SEARCH_NOT_SEEN = "fsm.retry_search.not_seen"
+    RETRY_SEARCH_UQ_FAIL = "fsm.retry_search.uq_fail"
+    RETRY_SEARCH_ALIGN_FAIL = "fsm.retry_search.align_fail"
+    RETRY_INSERT_SEAT_TIMEOUT = "fsm.retry_insert.seat_timeout"
+    RETRY_INSERT_FORCE_OVER = "fsm.retry_insert.force_over"
+    S16_INLET_OVERTEMP = "fsm.s16.inlet_overtemp"
+    S16_SESSION_OVERTIME = "fsm.s16.session_overtime"
+    ABORT_UNPLUG_CONNECTOR_IN_INLET = "fsm.abort_unplug.connector_still_in_inlet"
+    ABORT_RETRACT_BODY_CONTACT = "fsm.abort_retract.body_contact"
+    ABORT_RETRACT_SEARCH_EXHAUSTED = "fsm.abort_retract.search_exhausted"
+    ABORT_RETRACT_VEHICLE_MOVED = "fsm.abort_retract.vehicle_moved"
+    CONNECTOR_STUCK_BODY_CONTACT = "fsm.connector_stuck.body_contact"
+    CONNECTOR_STUCK_IK_DIVERGED = "fsm.connector_stuck.ik_diverged"
+    CONNECTOR_STUCK_INSERT_FORCE_3X = "fsm.connector_stuck.insert_force_3x"
+    CONNECTOR_STUCK_LOCK_WONT_CLOSE = "fsm.connector_stuck.lock_wont_close"
+    CONNECTOR_STUCK_LOCK_WONT_OPEN = "fsm.connector_stuck.lock_wont_open"
+    CONNECTOR_STUCK_AXIAL_FORCE = "fsm.connector_stuck.axial_force"
+    CONNECTOR_STUCK_UNPLUG_TIMEOUT = "fsm.connector_stuck.unplug_timeout"
+    CONNECTOR_STUCK_RETRACT_TIMEOUT = "fsm.connector_stuck.retract_timeout"
+    CONNECTOR_STUCK_HOME_TIMEOUT = "fsm.connector_stuck.home_timeout"
+    SESSION_FAILED_OUT_OF_REACH = "fsm.session_failed.out_of_reach"
+    SESSION_FAILED_SIDE_MISMATCH = "fsm.session_failed.side_mismatch"
+    SESSION_FAILED_AUTH_REJECTED = "fsm.session_failed.auth_rejected"
+    SESSION_FAILED_AUTH_TIMEOUT = "fsm.session_failed.auth_timeout"
+    SESSION_FAILED_FLAP_STUCK = "fsm.session_failed.flap_stuck"
+    SESSION_FAILED_CP_NO_9V = "fsm.session_failed.cp_no_9v"
+    SESSION_FAILED_HANDSHAKE_TIMEOUT = "fsm.session_failed.handshake_timeout"
+    SESSION_FAILED_CONTACTOR_WELDED = "fsm.session_failed.contactor_welded"
+    MAINTENANCE_INLET_TYPE_MISMATCH = "fsm.maintenance.inlet_type_mismatch"
+    MAINTENANCE_PRECHECK_MACHINE_FAIL = "fsm.maintenance.precheck_machine_fail"
+    MAINTENANCE_TRANSIT_TIMEOUT = "fsm.maintenance.transit_timeout"
 
 
 class ChecklistItem(StrEnum):
@@ -41,7 +115,40 @@ type ParamValue = str | int | float | bool | None
 type Params = Mapping[str, ParamValue]
 
 EXPECTED_NEXT: Mapping[Phase, Phase] = MappingProxyType(
-    {Phase.BOOT: Phase.SAFE_HOLD, Phase.SAFE_HOLD: Phase.S0_IDLE}
+    {
+        Phase.BOOT: Phase.SAFE_HOLD,
+        Phase.SAFE_HOLD: Phase.S0_IDLE,
+        Phase.S0_IDLE: Phase.S1_VEHICLE_APPROACHING,
+        Phase.S1_VEHICLE_APPROACHING: Phase.S2_VEHICLE_SETTLING,
+        Phase.S2_VEHICLE_SETTLING: Phase.DRIVER_EGRESS,
+        Phase.DRIVER_EGRESS: Phase.BAY_CLEAR,
+        Phase.BAY_CLEAR: Phase.S3_IDENTIFYING,
+        Phase.S3_IDENTIFYING: Phase.S4_SESSION_AUTHORIZING,
+        Phase.S4_SESSION_AUTHORIZING: Phase.S5_LID_REQUEST,
+        Phase.S5_LID_REQUEST: Phase.S6_PRECHECK,
+        Phase.S6_PRECHECK: Phase.S7_ARM_TRANSIT,
+        Phase.S7_ARM_TRANSIT: Phase.S8_PORT_SEARCH,
+        Phase.S8_PORT_SEARCH: Phase.S9_PORT_REFINE,
+        Phase.S9_PORT_REFINE: Phase.S10_ALIGN,
+        Phase.S10_ALIGN: Phase.S11_INSERT,
+        Phase.S11_INSERT: Phase.S12_SEAT_VERIFY,
+        Phase.S12_SEAT_VERIFY: Phase.S13_LOCK,
+        Phase.S13_LOCK: Phase.S14_HANDSHAKE,
+        Phase.S14_HANDSHAKE: Phase.S15_CHARGING,
+        Phase.S15_CHARGING: Phase.S16_STOPPING,
+        Phase.S16_STOPPING: Phase.S17_UNLOCK_WAIT,
+        Phase.S17_UNLOCK_WAIT: Phase.S18_EXTRACT,
+        Phase.S18_EXTRACT: Phase.S19_RETRACT_STOW,
+        Phase.S19_RETRACT_STOW: Phase.S20_POST_CHARGE,
+        Phase.S20_POST_CHARGE: Phase.S21_VEHICLE_DEPARTING,
+        Phase.S21_VEHICLE_DEPARTING: Phase.S0_IDLE,
+        Phase.RETRY_SEARCH: Phase.S8_PORT_SEARCH,
+        Phase.RETRY_INSERT: Phase.S11_INSERT,
+        Phase.ABORT_UNPLUG: Phase.ABORT_RETRACT,
+        Phase.ABORT_RETRACT: Phase.S19_RETRACT_STOW,
+        Phase.WEATHER_HOLD: Phase.S0_IDLE,
+        Phase.CALIBRATION_BLOCKED: Phase.S0_IDLE,
+    }
 )
 
 
@@ -176,7 +283,9 @@ class MissionMachine:
         if phase is previous or previous is Phase.SAFE_STOP:
             return None
         expected_next = (
-            previous if phase is Phase.SAFE_STOP else EXPECTED_NEXT.get(phase)
+            previous
+            if phase in {Phase.SAFE_STOP, Phase.HUMAN_PRESENT_PAUSE}
+            else EXPECTED_NEXT.get(phase)
         )
         transition = Transition(
             previous=previous,

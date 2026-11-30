@@ -166,7 +166,44 @@ export interface components {
      * @description Phases of the mission state machine, named as in contracts/asyncapi.yaml.
      * @enum {string}
      */
-    Phase: "BOOT" | "SAFE_HOLD" | "S0_IDLE" | "SAFE_STOP";
+    Phase:
+      | "BOOT"
+      | "S0_IDLE"
+      | "S1_VEHICLE_APPROACHING"
+      | "S2_VEHICLE_SETTLING"
+      | "DRIVER_EGRESS"
+      | "BAY_CLEAR"
+      | "S3_IDENTIFYING"
+      | "S4_SESSION_AUTHORIZING"
+      | "S5_LID_REQUEST"
+      | "S6_PRECHECK"
+      | "S7_ARM_TRANSIT"
+      | "S8_PORT_SEARCH"
+      | "S9_PORT_REFINE"
+      | "S10_ALIGN"
+      | "S11_INSERT"
+      | "S12_SEAT_VERIFY"
+      | "S13_LOCK"
+      | "S14_HANDSHAKE"
+      | "S15_CHARGING"
+      | "S16_STOPPING"
+      | "S17_UNLOCK_WAIT"
+      | "S18_EXTRACT"
+      | "S19_RETRACT_STOW"
+      | "S20_POST_CHARGE"
+      | "S21_VEHICLE_DEPARTING"
+      | "SAFE_HOLD"
+      | "RETRY_SEARCH"
+      | "RETRY_INSERT"
+      | "ABORT_UNPLUG"
+      | "ABORT_RETRACT"
+      | "CONNECTOR_STUCK"
+      | "SAFE_STOP"
+      | "HUMAN_PRESENT_PAUSE"
+      | "WEATHER_HOLD"
+      | "CALIBRATION_BLOCKED"
+      | "MAINTENANCE"
+      | "SESSION_FAILED";
     /**
      * PhaseBlock
      * @description Current phase and the latest phase change (REQ-MIS-004).

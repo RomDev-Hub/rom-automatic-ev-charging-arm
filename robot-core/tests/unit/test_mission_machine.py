@@ -115,7 +115,7 @@ def test_safe_hold_ends_in_idle_once_every_check_passes_with_arm_stowed(
         phase=Phase.S0_IDLE,
         code="fsm.idle.after_safe_hold",
         params={},
-        expected_next=None,
+        expected_next=Phase.S1_VEHICLE_APPROACHING,
     )
     assert machine.phase is Phase.S0_IDLE
 
@@ -221,3 +221,10 @@ def test_untrusted_arm_data_keeps_safe_stop(clock) -> None:
 
     assert machine.step(evidence(arm_data_fault="port.disconnected")) is None
     assert machine.phase is Phase.SAFE_STOP
+
+
+def test_thirty_seven_phases_defined() -> None:
+    """REQ-MIS-001: MissionMachine defines all 37 contract phases."""
+    assert len(Phase) == 37
+    assert Phase.CONNECTOR_STUCK == "CONNECTOR_STUCK"
+    assert Phase.ABORT_UNPLUG == "ABORT_UNPLUG"

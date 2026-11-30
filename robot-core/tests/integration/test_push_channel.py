@@ -91,7 +91,7 @@ def test_phase_changes_are_pushed_as_they_happen_in_sequence(
             "phase": "S0_IDLE",
             "code": "fsm.idle.after_safe_hold",
             "params": {},
-            "expected_next": None,
+            "expected_next": "S1_VEHICLE_APPROACHING",
         },
     }
     assert hold["data"] == {

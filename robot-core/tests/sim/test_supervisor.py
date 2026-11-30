@@ -83,7 +83,7 @@ def test_boot_reaches_idle_through_safe_hold_and_runs_one_segment(clock) -> None
             phase=Phase.S0_IDLE,
             code="fsm.idle.after_safe_hold",
             params={},
-            expected_next=None,
+            expected_next=Phase.S1_VEHICLE_APPROACHING,
         ),
     ]
 
