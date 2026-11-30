@@ -31,12 +31,17 @@ from robot_core.motion import (
     select_optimal_rail,
 )
 from robot_core.perception import (
+    PortPoseEKF,
+    Ray3D,
+    UQVerdict,
     body_to_world,
+    evaluate_uq_gate,
     load_connector_catalog,
     load_vehicle_catalog,
     outward_normal,
     port_target_frame,
     rear_offset_port_spheres,
+    triangulate_rays,
     vehicle_up,
 )
 
@@ -121,6 +126,116 @@ def test_rear_offset_port_spheres_shifts_instead_of_dropping() -> None:
     assert shifted.shape == (2, 4)
     assert math.isclose(float(shifted[0, 1]), 0.84, abs_tol=1e-9)
     assert np.allclose(shifted[1], spheres[1])
+
+
+def test_triangulate_rays_and_conditioning_guard() -> None:
+    target = np.array([1.25, -0.45, 0.82], dtype=np.float64)
+    origins = [
+        np.array([0.8, -1.1, 1.0]),
+        np.array([1.6, -1.0, 0.7]),
+        np.array([1.2, -1.2, 0.5]),
+    ]
+    rays = [Ray3D(origin=o, direction=target - o) for o in origins]
+    est, rms = triangulate_rays(rays)
+    assert np.allclose(est, target, atol=1e-11)
+    assert rms < 1e-11
+
+    with pytest.raises(ValueError, match="parallel"):
+        triangulate_rays(
+            [
+                Ray3D([0.0, 0.0, 0.0], [0.0, 0.0, 1.0]),
+                Ray3D([0.2, 0.0, 0.0], [0.0, 0.0, 1.0]),
+            ]
+        )
+
+
+def test_port_pose_ekf_anisotropy_and_uq_gate() -> None:
+    ekf = PortPoseEKF()
+    truth = np.array([0.5, 1.4, 0.78], dtype=np.float64)
+
+    cam1 = np.array(
+        [
+            [1.0, 0.0, 0.0, 0.5],
+            [0.0, 0.0, 1.0, 0.7],
+            [0.0, -1.0, 0.0, 0.78],
+            [0.0, 0.0, 0.0, 1.0],
+        ],
+        dtype=np.float64,
+    )
+    est1 = ekf.update(truth + np.array([0.0, 0.008, 0.0]), 0.92, cam1, [0.0, -1.0, 0.0])
+    assert est1 is not None and not est1.relocked
+    assert math.isclose(est1.sigma_range_m, 6.0 * est1.sigma_lateral_m, rel_tol=1e-9)
+    var_lat = float(est1.covariance[0, 0])
+    var_rng = float(est1.covariance[1, 1])
+    assert math.sqrt(var_rng) > 3.5 * math.sqrt(var_lat)
+
+    far_ekf = PortPoseEKF()
+    far_est = far_ekf.update([0.5, 3.2, 0.78], 0.9, cam1, [0.0, -1.0, 0.0])
+    assert far_est is not None
+    assert math.sqrt(float(far_est.covariance[1, 1])) > 5.0 * math.sqrt(
+        float(far_est.covariance[0, 0])
+    )
+
+    cam2 = np.eye(4, dtype=np.float64)
+    cam2[:3, :3] = (
+        se3_exp([0.0, 0.0, 0.0, 0.0, math.radians(-35.0), 0.0])[:3, :3] @ cam1[:3, :3]
+    )
+    cam2[:3, 3] = [0.95, 0.85, 0.78]
+    est2 = ekf.update(truth, 0.95, cam2, [0.0, -1.0, 0.0])
+    assert est2 is not None
+    assert float(est2.covariance[1, 1]) < var_rng * 0.5
+
+    pos_before = est2.position.copy()
+    assert ekf.update(truth + np.array([0.12, 0.0, 0.0]), 0.9, cam1) is None
+    assert ekf.rejected_total == 1
+    assert ekf.reject_streak == 1
+    assert ekf.position is not None and np.allclose(ekf.position, pos_before)
+
+    new_truth = truth + np.array([0.15, 0.0, 0.0])
+    assert ekf.update(new_truth, 0.9, cam1) is None
+    relock = ekf.update(new_truth, 0.9, cam1)
+    assert relock is not None and relock.relocked is True
+    assert np.allclose(relock.position, new_truth, atol=1e-9)
+
+    assert evaluate_uq_gate(measured=False).verdict is UQVerdict.NONE
+    assert (
+        evaluate_uq_gate(
+            measured=True,
+            reproj_rms_px=0.35,
+            inlier_ratio=1.0,
+            ippe_has_solution=True,
+            ippe_second_exists=True,
+            ippe_trans_delta_mm=1.2,
+            ippe_rot_delta_deg=0.8,
+            mean_reproj_err_px=0.4,
+            mean_poly_edge_px=45.0,
+            points_ordered=True,
+        ).verdict
+        is UQVerdict.PASS
+    )
+    assert (
+        evaluate_uq_gate(
+            measured=True,
+            reproj_rms_px=1.4,
+            inlier_ratio=1.0,
+            ippe_has_solution=True,
+            ippe_second_exists=False,
+            mean_reproj_err_px=0.4,
+            mean_poly_edge_px=45.0,
+            points_ordered=True,
+        ).verdict
+        is UQVerdict.RETRY_NEW_VIEW
+    )
+    assert (
+        evaluate_uq_gate(
+            measured=True,
+            reproj_rms_px=2.1,
+            inlier_ratio=0.5,
+            ippe_has_solution=False,
+            points_ordered=False,
+        ).verdict
+        is UQVerdict.ABORT
+    )
 
 
 def test_pinhole_scaling_se3_interp_pose_history_and_calib_guards() -> None:
