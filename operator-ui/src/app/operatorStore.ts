@@ -6,6 +6,11 @@ import {
 } from "../features/phase/phaseView";
 import { RateMeter } from "../features/phase/rateMeter";
 import {
+  EMPTY_TELEMETRY,
+  telemetryViewFromSnapshot,
+  type TelemetryView,
+} from "../features/phase/telemetryView";
+import {
   COMMAND_LIFECYCLE,
   ignoreMessage,
   openPushChannel,
@@ -30,10 +35,20 @@ import {
   openSession,
   readSession,
   readTelemetry,
+  sendAckSafeHold,
+  sendAckStuck,
+  sendClearFault,
+  sendConnectorConfirmedIn,
+  sendConnectorConfirmedOut,
+  sendHold,
+  sendInjectFault,
+  sendResume,
   sendStop,
   SESSION_REQUIRED,
+  type CommandResult,
   type Credentials,
   type Notice,
+  type Result,
 } from "../shared/api/rest";
 import type { ToastView } from "../shared/Toast";
 
@@ -46,6 +61,7 @@ export interface OperatorState {
   session: SessionState;
   channel: ChannelStatus;
   phase: PhaseView;
+  telemetry: TelemetryView;
   telemetryHz: number;
   commands: CommandLog;
   toast: ToastView | null;
@@ -59,12 +75,21 @@ export interface OperatorStore {
   signIn: (credentials: Credentials) => Promise<void>;
   signOut: () => Promise<void>;
   stop: () => Promise<void>;
+  hold: () => Promise<void>;
+  resume: () => Promise<void>;
+  ackSafeHold: () => Promise<void>;
+  confirmConnectorOut: () => Promise<void>;
+  confirmConnectorIn: () => Promise<void>;
+  ackStuck: () => Promise<void>;
+  injectFault: (fault: string, durationS?: number) => Promise<void>;
+  clearFault: (fault?: string) => Promise<void>;
   dismissToast: (id: number) => void;
 }
 
 const SIGNED_OUT = {
   channel: "closed",
   phase: UNKNOWN_PHASE,
+  telemetry: EMPTY_TELEMETRY,
   telemetryHz: 0,
   commands: EMPTY_LOG,
   toast: null,
@@ -123,7 +148,8 @@ export function createOperatorStore(): OperatorStore {
       return;
     }
     const phase = phaseFromTelemetry(result.data);
-    if (phase) update({ phase });
+    const telemetry = telemetryViewFromSnapshot(result.data);
+    if (phase) update({ phase, telemetry });
   }
 
   // A closed connection may mean the session ended, e.g. after a core restart; the handshake itself does not say why.
@@ -152,7 +178,11 @@ export function createOperatorStore(): OperatorStore {
       return;
     }
     rate.record(performance.now());
-    update({ phase, telemetryHz: rate.rateHz(performance.now()) });
+    update({
+      phase,
+      telemetry: telemetryViewFromSnapshot(data),
+      telemetryHz: rate.rateHz(performance.now()),
+    });
   }
 
   function phaseChanged(data: PushEnvelope["data"]) {
@@ -175,6 +205,19 @@ export function createOperatorStore(): OperatorStore {
   function showToast(notice: Notice) {
     lastToastId += 1;
     update({ toast: { id: lastToastId, notice } });
+  }
+
+  async function sendOperatorCommand(
+    request: () => Promise<Result<CommandResult>>,
+  ) {
+    const result = await request();
+    if (result.ok) {
+      showToast({ code: result.data.code, params: result.data.params });
+    } else if (result.notice.code === SESSION_REQUIRED) {
+      leaveSignedIn(result.notice);
+    } else {
+      showToast(result.notice);
+    }
   }
 
   return {
@@ -224,6 +267,30 @@ export function createOperatorStore(): OperatorStore {
         update({ commands: commandFailed(state.commands, key, status) });
         showToast(result.notice);
       }
+    },
+    async hold() {
+      await sendOperatorCommand(sendHold);
+    },
+    async resume() {
+      await sendOperatorCommand(sendResume);
+    },
+    async ackSafeHold() {
+      await sendOperatorCommand(sendAckSafeHold);
+    },
+    async confirmConnectorOut() {
+      await sendOperatorCommand(sendConnectorConfirmedOut);
+    },
+    async confirmConnectorIn() {
+      await sendOperatorCommand(sendConnectorConfirmedIn);
+    },
+    async ackStuck() {
+      await sendOperatorCommand(sendAckStuck);
+    },
+    async injectFault(fault, durationS) {
+      await sendOperatorCommand(() => sendInjectFault(fault, durationS));
+    },
+    async clearFault(fault = "*") {
+      await sendOperatorCommand(() => sendClearFault(fault));
     },
     dismissToast(id) {
       if (state.toast?.id === id) update({ toast: null });

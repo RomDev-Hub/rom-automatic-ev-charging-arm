@@ -44,6 +44,49 @@ export function sendStop(): Promise<Result<CommandResult>> {
   return settle(() => api().POST("/api/commands/stop"));
 }
 
+export function sendHold(): Promise<Result<CommandResult>> {
+  return settle(() => api().POST("/api/commands/hold"));
+}
+
+export function sendResume(): Promise<Result<CommandResult>> {
+  return settle(() => api().POST("/api/commands/resume"));
+}
+
+export function sendAckSafeHold(): Promise<Result<CommandResult>> {
+  return settle(() => api().POST("/api/commands/ack_safe_hold"));
+}
+
+export function sendConnectorConfirmedOut(): Promise<Result<CommandResult>> {
+  return settle(() => api().POST("/api/commands/connector_confirmed_out"));
+}
+
+export function sendConnectorConfirmedIn(): Promise<Result<CommandResult>> {
+  return settle(() => api().POST("/api/commands/connector_confirmed_in"));
+}
+
+export function sendAckStuck(): Promise<Result<CommandResult>> {
+  return settle(() => api().POST("/api/commands/ack_stuck"));
+}
+
+export function sendInjectFault(
+  fault: string,
+  durationS?: number,
+): Promise<Result<CommandResult>> {
+  return settle(() =>
+    api().POST("/api/commands/inject_fault", {
+      body: { fault, duration_s: durationS ?? null },
+    }),
+  );
+}
+
+export function sendClearFault(fault = "*"): Promise<Result<CommandResult>> {
+  return settle(() =>
+    api().POST("/api/commands/clear_fault", {
+      body: { fault },
+    }),
+  );
+}
+
 async function settle<T>(
   send: () => Promise<{ data?: T; error?: unknown; response: Response }>,
 ): Promise<Result<T>> {
