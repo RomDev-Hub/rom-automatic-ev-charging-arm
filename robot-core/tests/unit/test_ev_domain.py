@@ -22,6 +22,13 @@ from robot_core.calibration import (
     solve_hand_eye_park_martin,
     validate_floor_marker_geometry,
 )
+from robot_core.motion import (
+    MAX_BRANCH_JUMP_RAD,
+    PHASE_STANDOFF_M,
+    ArchimedesSpiralSpec,
+    flange_target_pose,
+    select_optimal_rail,
+)
 
 
 def _rotation_error_deg(r_a: np.ndarray, r_b: np.ndarray) -> float:
@@ -147,3 +154,31 @@ def test_ray_box_step_keeps_direction_and_condition_number() -> None:
     jac = np.diag([1.0, 1.0, 1.0, 2.5, 2.5, 2.5])
     cond = characteristic_condition_number(jac, characteristic_length_m=0.38)
     assert math.isclose(cond, 1.0 / (2.5 * 0.38), rel_tol=1e-9)
+
+
+def test_motion_standoffs_spiral_and_rail_branch_gate() -> None:
+    # Segment standoffs & bounded Archimedes spiral.
+    assert PHASE_STANDOFF_M["S7_ARM_TRANSIT"] == 0.32
+    flange = flange_target_pose(np.eye(4), standoff_m=0.32, tool_length_m=0.25)
+    assert np.allclose(flange[:3, 3], [0.0, 0.0, -0.57], atol=1e-9)
+
+    spiral = ArchimedesSpiralSpec()
+    sx0, sy0 = spiral.offset_xy(0.0)
+    assert math.hypot(sx0, sy0) == 0.0
+    assert math.hypot(*spiral.offset_xy(5.0)) <= spiral.max_radius_m + 1e-12
+
+    # Rail selection rejects candidates whose chained IK causes a branch flip.
+    def fake_ik(target_w: np.ndarray, rail_x: float, seed_q: tuple[float, ...]):
+        if abs(rail_x - 0.0) < 0.05 and float(target_w[0, 3]) > -0.1:
+            return ((seed_q[0] + MAX_BRANCH_JUMP_RAD + 0.25, *seed_q[1:]), 0.9)
+        return (seed_q, 0.65)
+
+    rx = select_optimal_rail(
+        port_x=0.0,
+        rail_min=-1.5,
+        rail_max=1.5,
+        port_pose_world=np.eye(4),
+        ik_step_solver=fake_ik,
+        seed_q_rad=(0.0,) * 6,
+    )
+    assert abs(rx) > 0.05
