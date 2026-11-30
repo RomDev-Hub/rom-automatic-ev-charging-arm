@@ -22,7 +22,7 @@ localhost, 127.0.0.1 {
 	tls internal
 
 	handle /api/* {
-		reverse_proxy {$EV_ARM_CORE_URL:http://core:8000}
+		reverse_proxy {$EV_ARM_CORE_URL:http://core:7001}
 	}
 
 	handle {

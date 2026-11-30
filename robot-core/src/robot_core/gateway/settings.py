@@ -8,7 +8,7 @@ from typing import Self
 # Mount point of the ev-arm-config volume in the container (ADR 0007).
 DEFAULT_CONFIG_DIR = Path("/var/lib/ev-arm/config")
 DEFAULT_HOST = "127.0.0.1"
-DEFAULT_PORT = 8000
+DEFAULT_PORT = 7001
 
 
 @dataclass(frozen=True, slots=True, kw_only=True)

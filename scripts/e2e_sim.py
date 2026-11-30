@@ -4,7 +4,7 @@ Builds and starts deploy/compose.yaml plus deploy/compose.sim.yaml, waits until 
 and hmi are healthy and creates an admin account with `docker compose run`. With
 --no-build it skips the build and starts the images already tagged ev-arm-core:sim and
 ev-arm-hmi:sim, as the CI job does after building them with its own cache. Then it
-checks through https://127.0.0.1:8443, with TLS verification off because Caddy signs
+checks through https://127.0.0.1:7002, with TLS verification off because Caddy signs
 with its internal CA: the page and its CSP, login, the session, telemetry, one
 telemetry message on the WSS channel, and the Stop lifecycle ending in SAFE_STOP.
 The stack and its volumes are removed at the end, also after a failure.
@@ -43,7 +43,7 @@ COMPOSE = [
     str(REPOSITORY / "deploy" / "compose.sim.yaml"),
 ]
 HOST = "127.0.0.1"
-PORT = 8443
+PORT = 7002
 TIMEOUT_S = 10.0
 HEALTHY_TIMEOUT_S = 180
 # Message types of the push channel, from contracts/asyncapi.yaml.
