@@ -38,7 +38,7 @@ def create_app(
     with the app's lifespan and stops with it (REQ-GW-020, REQ-GW-022).
     """
     settings = settings if settings is not None else Settings()
-    core = runtime if runtime is not None else CoreRuntime()
+    core = runtime if runtime is not None else CoreRuntime(state_dir=settings.state_dir)
     sessions = SessionStore()
 
     @asynccontextmanager

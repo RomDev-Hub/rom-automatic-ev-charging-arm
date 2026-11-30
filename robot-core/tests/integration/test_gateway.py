@@ -125,3 +125,62 @@ def test_paths_outside_the_contract_answer_not_found(method, path) -> None:
     assert response.status_code == 404
     assert response.headers["content-type"] == "application/problem+json"
     assert response.json()["code"] == "err.not_found"
+
+
+def test_hold_resume_safehold_and_sil_fault_commands(tmp_path) -> None:
+    """New REST endpoints enforce safety preconditions and mutate telemetry blocks."""
+    from robot_core.gateway.accounts import AccountStore, Role
+    from robot_core.recording.journal import DEFAULT_JOURNAL_NAME, PowerLossJournal
+
+    accounts = AccountStore.in_config_dir(tmp_path)
+    accounts.add("admin", "correct horse", [Role.ADMIN])
+    journal = PowerLossJournal(tmp_path / "state" / DEFAULT_JOURNAL_NAME)
+    journal.maybe_write(
+        phase="S15_CHARGING", connector_in_inlet=True, clean_shutdown=False, force=True
+    )
+
+    from robot_core.gateway.settings import Settings
+
+    evidence = dict.fromkeys(ChecklistItem, True)
+    runtime = CoreRuntime(
+        checklist_evidence=evidence,
+        kinematics_probe=kinematics_loaded,
+        journal=journal,
+    )
+    app = create_app(Settings(config_dir=tmp_path), runtime=runtime)
+
+    with TestClient(app, base_url="https://testserver") as client:
+        assert (
+            client.post(
+                "/api/session",
+                json={"username": "admin", "password": "correct horse"},
+            ).status_code
+            == 200
+        )
+        # Blocked ack_safe_hold because crash_plugged trace marked connector_in_inlet=True.
+        refused = client.post("/api/commands/ack_safe_hold")
+        assert refused.status_code == 409
+        assert refused.json()["code"] == "cmd.safehold.blocked"
+
+        assert client.post("/api/commands/connector_confirmed_out").status_code == 200
+        ack = client.post("/api/commands/ack_safe_hold")
+        assert ack.status_code == 200
+        assert ack.json()["phase"] == "S0_IDLE"
+
+        # Hold / Resume + SIL Fault injection.
+        assert client.post("/api/commands/hold").status_code == 200
+        assert runtime.machine.is_held is True
+        assert client.post("/api/commands/resume").status_code == 200
+        assert runtime.machine.is_held is False
+
+        inj = client.post(
+            "/api/commands/inject_fault", json={"fault": "F13", "duration_s": 12.0}
+        )
+        assert inj.status_code == 200
+        snap = client.get("/api/telemetry").json()
+        assert snap["sim_faults"]["active"][0]["fault"] == "F13"
+        assert (
+            client.post("/api/commands/clear_fault", json={"fault": "*"}).status_code
+            == 200
+        )
+        assert client.get("/api/telemetry").json()["sim_faults"]["active"] == []

@@ -143,7 +143,7 @@
     "/api/commands/stop": {
       "post": {
         "summary": "Stop",
-        "description": "Stop: the arm stops at once, then the machine enters SAFE_STOP.\n\nAn operational stop through software, not a safety function: the safety\nfunctions are hardware (ADR 0005, REQ-MIS-066). Only a restart leaves\nSAFE_STOP until the resume command exists.",
+        "description": "Stop: the arm stops at once, then the machine enters SAFE_STOP.\n\nAn operational stop through software, not a safety function: the safety\nfunctions are hardware (ADR 0005, REQ-MIS-066). The resume command leaves\nSAFE_STOP.",
         "operationId": "stop_api_commands_stop_post",
         "responses": {
           "200": {
@@ -158,6 +158,468 @@
           },
           "401": {
             "description": "`err.auth.required`: Not signed in or the session has expired",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            }
+          },
+          "500": {
+            "description": "`err.internal`: Internal system error",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            }
+          }
+        },
+        "security": [
+          {
+            "session": []
+          }
+        ]
+      }
+    },
+    "/api/commands/hold": {
+      "post": {
+        "summary": "Hold",
+        "description": "Hold: stop active arm motion and pause time-in-phase.",
+        "operationId": "hold_api_commands_hold_post",
+        "responses": {
+          "200": {
+            "description": "Successful Response",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/CommandResult"
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "`err.auth.required`: Not signed in or the session has expired",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            }
+          },
+          "500": {
+            "description": "`err.internal`: Internal system error",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            }
+          }
+        },
+        "security": [
+          {
+            "session": []
+          }
+        ]
+      }
+    },
+    "/api/commands/resume": {
+      "post": {
+        "summary": "Resume",
+        "description": "Resume: clear Hold or leave SAFE_STOP if the hardware latch allows.",
+        "operationId": "resume_api_commands_resume_post",
+        "responses": {
+          "200": {
+            "description": "Successful Response",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/CommandResult"
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "`err.auth.required`: Not signed in or the session has expired",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            }
+          },
+          "409": {
+            "description": "`cmd.resume.estop_latched`: Hardware emergency stop latch not reset",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            }
+          },
+          "500": {
+            "description": "`err.internal`: Internal system error",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            }
+          }
+        },
+        "security": [
+          {
+            "session": []
+          }
+        ]
+      }
+    },
+    "/api/commands/ack_safe_hold": {
+      "post": {
+        "summary": "Ack Safe Hold",
+        "description": "Accept SAFE_HOLD exit once checklist, stow and unplug checks pass.",
+        "operationId": "ack_safe_hold_api_commands_ack_safe_hold_post",
+        "responses": {
+          "200": {
+            "description": "Successful Response",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/CommandResult"
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "`err.auth.required`: Not signed in or the session has expired",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            }
+          },
+          "409": {
+            "description": "`cmd.safehold.not_holding`: The machine is not in SAFE_HOLD; `cmd.safehold.blocked`: The SAFE_HOLD checklist has not passed",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            }
+          },
+          "500": {
+            "description": "`err.internal`: Internal system error",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            }
+          }
+        },
+        "security": [
+          {
+            "session": []
+          }
+        ]
+      }
+    },
+    "/api/commands/connector_confirmed_out": {
+      "post": {
+        "summary": "Connector Confirmed Out",
+        "description": "Operator confirms connector is outside any vehicle inlet.",
+        "operationId": "connector_confirmed_out_api_commands_connector_confirmed_out_post",
+        "responses": {
+          "200": {
+            "description": "Successful Response",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/CommandResult"
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "`err.auth.required`: Not signed in or the session has expired",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            }
+          },
+          "409": {
+            "description": "`cmd.safehold.not_holding`: The machine is not in SAFE_HOLD",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            }
+          },
+          "500": {
+            "description": "`err.internal`: Internal system error",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            }
+          }
+        },
+        "security": [
+          {
+            "session": []
+          }
+        ]
+      }
+    },
+    "/api/commands/connector_confirmed_in": {
+      "post": {
+        "summary": "Connector Confirmed In",
+        "description": "Operator confirms connector remains in inlet; triggers ABORT_UNPLUG.",
+        "operationId": "connector_confirmed_in_api_commands_connector_confirmed_in_post",
+        "responses": {
+          "200": {
+            "description": "Successful Response",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/CommandResult"
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "`err.auth.required`: Not signed in or the session has expired",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            }
+          },
+          "409": {
+            "description": "`cmd.safehold.not_holding`: The machine is not in SAFE_HOLD",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            }
+          },
+          "500": {
+            "description": "`err.internal`: Internal system error",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            }
+          }
+        },
+        "security": [
+          {
+            "session": []
+          }
+        ]
+      }
+    },
+    "/api/commands/ack_stuck": {
+      "post": {
+        "summary": "Ack Stuck",
+        "description": "Clear CONNECTOR_STUCK latch after manual connector verification.",
+        "operationId": "ack_stuck_api_commands_ack_stuck_post",
+        "responses": {
+          "200": {
+            "description": "Successful Response",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/CommandResult"
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "`err.auth.required`: Not signed in or the session has expired",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            }
+          },
+          "409": {
+            "description": "`cmd.stuck.not_stuck`: The machine is not in CONNECTOR_STUCK",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            }
+          },
+          "500": {
+            "description": "`err.internal`: Internal system error",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            }
+          }
+        },
+        "security": [
+          {
+            "session": []
+          }
+        ]
+      }
+    },
+    "/api/commands/inject_fault": {
+      "post": {
+        "summary": "Inject Fault",
+        "description": "Inject a simulated SIL fault (`F01`-`F13`).",
+        "operationId": "inject_fault_api_commands_inject_fault_post",
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/InjectFaultRequest"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "description": "Successful Response",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/CommandResult"
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "`err.auth.required`: Not signed in or the session has expired",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            }
+          },
+          "409": {
+            "description": "`cmd.fault.real_adapter`: Simulated faults cannot be injected or cleared while a real adapter runs",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            }
+          },
+          "422": {
+            "description": "`cmd.bad_params`: Command parameters missing, mistyped or out of range",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            }
+          },
+          "500": {
+            "description": "`err.internal`: Internal system error",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            }
+          }
+        },
+        "security": [
+          {
+            "session": []
+          }
+        ]
+      }
+    },
+    "/api/commands/clear_fault": {
+      "post": {
+        "summary": "Clear Fault",
+        "description": "Clear a simulated fault by ID/name or '*' for all.",
+        "operationId": "clear_fault_api_commands_clear_fault_post",
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/ClearFaultRequest"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "description": "Successful Response",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/CommandResult"
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "`err.auth.required`: Not signed in or the session has expired",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            }
+          },
+          "409": {
+            "description": "`cmd.fault.real_adapter`: Simulated faults cannot be injected or cleared while a real adapter runs",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            }
+          },
+          "422": {
+            "description": "`cmd.bad_params`: Command parameters missing, mistyped or out of range",
             "content": {
               "application/problem+json": {
                 "schema": {
@@ -249,6 +711,39 @@
         "title": "BlockUnavailable",
         "description": "A block that could not be built (REQ-GW-017)."
       },
+      "BuildBlock": {
+        "properties": {
+          "version": {
+            "type": "string",
+            "title": "Version"
+          },
+          "commit": {
+            "type": "string",
+            "title": "Commit"
+          }
+        },
+        "type": "object",
+        "required": [
+          "version",
+          "commit"
+        ],
+        "title": "BuildBlock",
+        "description": "Running software version metadata."
+      },
+      "ClearFaultRequest": {
+        "properties": {
+          "fault": {
+            "type": "string",
+            "minLength": 1,
+            "title": "Fault",
+            "description": "Fault ID F01..F13, canonical name, or '*' for all.",
+            "default": "*"
+          }
+        },
+        "type": "object",
+        "title": "ClearFaultRequest",
+        "description": "Parameters for clearing one or all simulated faults."
+      },
       "CommandResult": {
         "properties": {
           "command_id": {
@@ -321,6 +816,35 @@
         ],
         "title": "HealthReport",
         "description": "Every health check passes."
+      },
+      "InjectFaultRequest": {
+        "properties": {
+          "fault": {
+            "type": "string",
+            "minLength": 1,
+            "title": "Fault",
+            "description": "Fault ID F01..F13 or canonical name."
+          },
+          "duration_s": {
+            "anyOf": [
+              {
+                "type": "number",
+                "exclusiveMinimum": 0.0
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Duration S",
+            "description": "Fault TTL in seconds on the monotonic clock."
+          }
+        },
+        "type": "object",
+        "required": [
+          "fault"
+        ],
+        "title": "InjectFaultRequest",
+        "description": "Parameters for injecting a simulated fault (`F01`-`F13`)."
       },
       "Phase": {
         "type": "string",
@@ -435,6 +959,68 @@
         "title": "Role",
         "description": "Account roles of docs/requirements/gateway-config-data.md."
       },
+      "SafeHoldBlock": {
+        "properties": {
+          "active": {
+            "type": "boolean",
+            "title": "Active"
+          },
+          "reason": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Reason"
+          },
+          "passed": {
+            "items": {
+              "type": "string"
+            },
+            "type": "array",
+            "title": "Passed"
+          },
+          "failed": {
+            "items": {
+              "type": "string"
+            },
+            "type": "array",
+            "title": "Failed"
+          },
+          "acknowledged": {
+            "type": "boolean",
+            "title": "Acknowledged"
+          },
+          "connector_in_inlet": {
+            "type": "boolean",
+            "title": "Connector In Inlet"
+          },
+          "connector_reason": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Connector Reason"
+          }
+        },
+        "type": "object",
+        "required": [
+          "active",
+          "passed",
+          "failed",
+          "acknowledged",
+          "connector_in_inlet"
+        ],
+        "title": "SafeHoldBlock",
+        "description": "SAFE_HOLD status and checklist evaluation results (REQ-MIS-016)."
+      },
       "SessionInfo": {
         "properties": {
           "username": {
@@ -456,6 +1042,69 @@
         ],
         "title": "SessionInfo",
         "description": "The account of the session, without any secret (REQ-AUTH-008)."
+      },
+      "SimFaultEntry": {
+        "properties": {
+          "fault": {
+            "type": "string",
+            "title": "Fault"
+          },
+          "name": {
+            "type": "string",
+            "title": "Name"
+          },
+          "code": {
+            "type": "string",
+            "title": "Code"
+          },
+          "remaining_s": {
+            "type": "number",
+            "minimum": 0.0,
+            "title": "Remaining S"
+          }
+        },
+        "type": "object",
+        "required": [
+          "fault",
+          "name",
+          "code",
+          "remaining_s"
+        ],
+        "title": "SimFaultEntry",
+        "description": "One active SIL fault entry (REQ-SIM-016)."
+      },
+      "SimFaultsBlock": {
+        "properties": {
+          "active": {
+            "items": {
+              "$ref": "#/components/schemas/SimFaultEntry"
+            },
+            "type": "array",
+            "title": "Active"
+          }
+        },
+        "type": "object",
+        "required": [
+          "active"
+        ],
+        "title": "SimFaultsBlock",
+        "description": "Currently active simulated faults; always empty on measured hardware."
+      },
+      "SupervisionBlock": {
+        "additionalProperties": true,
+        "type": "object"
+      },
+      "SupervisionLevel": {
+        "type": "string",
+        "enum": [
+          "OK",
+          "SLOW",
+          "HOLD",
+          "STOP",
+          "ESTOP"
+        ],
+        "title": "SupervisionLevel",
+        "description": "Supervision level matching contracts/asyncapi.yaml."
       },
       "TelemetryData": {
         "properties": {
@@ -479,10 +1128,26 @@
             "title": "Phase"
           },
           "safe_hold": {
-            "$ref": "#/components/schemas/BlockUnavailable"
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/SafeHoldBlock"
+              },
+              {
+                "$ref": "#/components/schemas/BlockUnavailable"
+              }
+            ],
+            "title": "Safe Hold"
           },
           "supervision": {
-            "$ref": "#/components/schemas/BlockUnavailable"
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/SupervisionBlock"
+              },
+              {
+                "$ref": "#/components/schemas/BlockUnavailable"
+              }
+            ],
+            "title": "Supervision"
           },
           "session": {
             "$ref": "#/components/schemas/BlockUnavailable"
@@ -500,13 +1165,29 @@
             "$ref": "#/components/schemas/BlockUnavailable"
           },
           "sim_faults": {
-            "$ref": "#/components/schemas/BlockUnavailable"
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/SimFaultsBlock"
+              },
+              {
+                "$ref": "#/components/schemas/BlockUnavailable"
+              }
+            ],
+            "title": "Sim Faults"
           },
           "health": {
             "$ref": "#/components/schemas/BlockUnavailable"
           },
           "build": {
-            "$ref": "#/components/schemas/BlockUnavailable"
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/BuildBlock"
+              },
+              {
+                "$ref": "#/components/schemas/BlockUnavailable"
+              }
+            ],
+            "title": "Build"
           }
         },
         "type": "object",
@@ -536,7 +1217,14 @@
           "err.internal",
           "err.not_ready",
           "cmd.bad_params",
-          "cmd.unknown"
+          "cmd.unknown",
+          "cmd.resume.estop_latched",
+          "cmd.safehold.not_holding",
+          "cmd.safehold.blocked",
+          "cmd.stuck.not_stuck",
+          "cmd.fault.real_adapter",
+          "cmd.calib.degenerate_geometry",
+          "gate.hold_active"
         ],
         "title": "ProblemCode",
         "type": "string"

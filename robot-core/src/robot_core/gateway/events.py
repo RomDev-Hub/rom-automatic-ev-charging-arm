@@ -89,6 +89,7 @@ class EventHub:
         command: str,
         state: CommandState,
         code: str | None = None,
+        params: Mapping[str, object] | None = None,
     ) -> None:
         """Announce a step in the lifecycle of a REST command (REQ-GW-007).
 
@@ -100,7 +101,7 @@ class EventHub:
             "state": state,
         }
         if code is not None:
-            data |= {"code": code, "params": {}}
+            data |= {"code": code, "params": dict(params or {})}
         self._publish(COMMAND_LIFECYCLE, data)
 
     def publish_telemetry(self, data: Mapping[str, object]) -> None:

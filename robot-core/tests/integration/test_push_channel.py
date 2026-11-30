@@ -229,17 +229,21 @@ def test_late_client_learns_the_phase_from_telemetry_within_a_second(
         "note": {"code": "fsm.safe_stop.stop_command", "params": {}},
     }
     unavailable = {"unavailable": True, "code": "err.telemetry.block_unavailable"}
+    safe_hold = data.pop("safe_hold")
+    assert safe_hold["active"] is False
+    assert safe_hold["connector_in_inlet"] is False
+    supervision = data.pop("supervision")
+    assert supervision["level"] == "STOP"
+    assert supervision["speed_factor"] == 0.0
+    assert data.pop("sim_faults") == {"active": []}
+    assert data.pop("build") == {"version": "0.1.0", "commit": "dev"}
     assert data == {
-        "safe_hold": unavailable,
-        "supervision": unavailable,
         "session": unavailable,
         "lot": unavailable,
         "motion": unavailable,
         "devices": unavailable,
         "perception": unavailable,
-        "sim_faults": unavailable,
         "health": unavailable,
-        "build": unavailable,
     }
 
 

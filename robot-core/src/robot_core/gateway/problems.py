@@ -31,6 +31,13 @@ class ProblemCode(StrEnum):
     NOT_READY = "err.not_ready"
     BAD_PARAMS = "cmd.bad_params"
     UNKNOWN_COMMAND = "cmd.unknown"
+    RESUME_ESTOP_LATCHED = "cmd.resume.estop_latched"
+    SAFEHOLD_NOT_HOLDING = "cmd.safehold.not_holding"
+    SAFEHOLD_BLOCKED = "cmd.safehold.blocked"
+    STUCK_NOT_STUCK = "cmd.stuck.not_stuck"
+    FAULT_REAL_ADAPTER = "cmd.fault.real_adapter"
+    CALIB_DEGENERATE_GEOMETRY = "cmd.calib.degenerate_geometry"
+    HOLD_ACTIVE = "gate.hold_active"
 
 
 _STATUS_AND_TITLE: Mapping[ProblemCode, tuple[int, str]] = MappingProxyType(
@@ -45,6 +52,28 @@ _STATUS_AND_TITLE: Mapping[ProblemCode, tuple[int, str]] = MappingProxyType(
             "Command parameters missing, mistyped or out of range",
         ),
         ProblemCode.UNKNOWN_COMMAND: (404, "Command not defined in the contract"),
+        ProblemCode.RESUME_ESTOP_LATCHED: (
+            409,
+            "Hardware emergency stop latch not reset",
+        ),
+        ProblemCode.SAFEHOLD_NOT_HOLDING: (409, "The machine is not in SAFE_HOLD"),
+        ProblemCode.SAFEHOLD_BLOCKED: (
+            409,
+            "The SAFE_HOLD checklist has not passed",
+        ),
+        ProblemCode.STUCK_NOT_STUCK: (
+            409,
+            "The machine is not in CONNECTOR_STUCK",
+        ),
+        ProblemCode.FAULT_REAL_ADAPTER: (
+            409,
+            "Simulated faults cannot be injected or cleared while a real adapter runs",
+        ),
+        ProblemCode.CALIB_DEGENERATE_GEOMETRY: (
+            409,
+            "Visible marker cluster is geometrically degenerate or too narrow",
+        ),
+        ProblemCode.HOLD_ACTIVE: (409, "Blocked while on hold"),
     }
 )
 

@@ -71,10 +71,170 @@ export interface paths {
      * @description Stop: the arm stops at once, then the machine enters SAFE_STOP.
      *
      *     An operational stop through software, not a safety function: the safety
-     *     functions are hardware (ADR 0005, REQ-MIS-066). Only a restart leaves
-     *     SAFE_STOP until the resume command exists.
+     *     functions are hardware (ADR 0005, REQ-MIS-066). The resume command leaves
+     *     SAFE_STOP.
      */
     post: operations["stop_api_commands_stop_post"];
+    delete?: never;
+    options?: never;
+    head?: never;
+    patch?: never;
+    trace?: never;
+  };
+  "/api/commands/hold": {
+    parameters: {
+      query?: never;
+      header?: never;
+      path?: never;
+      cookie?: never;
+    };
+    get?: never;
+    put?: never;
+    /**
+     * Hold
+     * @description Hold: stop active arm motion and pause time-in-phase.
+     */
+    post: operations["hold_api_commands_hold_post"];
+    delete?: never;
+    options?: never;
+    head?: never;
+    patch?: never;
+    trace?: never;
+  };
+  "/api/commands/resume": {
+    parameters: {
+      query?: never;
+      header?: never;
+      path?: never;
+      cookie?: never;
+    };
+    get?: never;
+    put?: never;
+    /**
+     * Resume
+     * @description Resume: clear Hold or leave SAFE_STOP if the hardware latch allows.
+     */
+    post: operations["resume_api_commands_resume_post"];
+    delete?: never;
+    options?: never;
+    head?: never;
+    patch?: never;
+    trace?: never;
+  };
+  "/api/commands/ack_safe_hold": {
+    parameters: {
+      query?: never;
+      header?: never;
+      path?: never;
+      cookie?: never;
+    };
+    get?: never;
+    put?: never;
+    /**
+     * Ack Safe Hold
+     * @description Accept SAFE_HOLD exit once checklist, stow and unplug checks pass.
+     */
+    post: operations["ack_safe_hold_api_commands_ack_safe_hold_post"];
+    delete?: never;
+    options?: never;
+    head?: never;
+    patch?: never;
+    trace?: never;
+  };
+  "/api/commands/connector_confirmed_out": {
+    parameters: {
+      query?: never;
+      header?: never;
+      path?: never;
+      cookie?: never;
+    };
+    get?: never;
+    put?: never;
+    /**
+     * Connector Confirmed Out
+     * @description Operator confirms connector is outside any vehicle inlet.
+     */
+    post: operations["connector_confirmed_out_api_commands_connector_confirmed_out_post"];
+    delete?: never;
+    options?: never;
+    head?: never;
+    patch?: never;
+    trace?: never;
+  };
+  "/api/commands/connector_confirmed_in": {
+    parameters: {
+      query?: never;
+      header?: never;
+      path?: never;
+      cookie?: never;
+    };
+    get?: never;
+    put?: never;
+    /**
+     * Connector Confirmed In
+     * @description Operator confirms connector remains in inlet; triggers ABORT_UNPLUG.
+     */
+    post: operations["connector_confirmed_in_api_commands_connector_confirmed_in_post"];
+    delete?: never;
+    options?: never;
+    head?: never;
+    patch?: never;
+    trace?: never;
+  };
+  "/api/commands/ack_stuck": {
+    parameters: {
+      query?: never;
+      header?: never;
+      path?: never;
+      cookie?: never;
+    };
+    get?: never;
+    put?: never;
+    /**
+     * Ack Stuck
+     * @description Clear CONNECTOR_STUCK latch after manual connector verification.
+     */
+    post: operations["ack_stuck_api_commands_ack_stuck_post"];
+    delete?: never;
+    options?: never;
+    head?: never;
+    patch?: never;
+    trace?: never;
+  };
+  "/api/commands/inject_fault": {
+    parameters: {
+      query?: never;
+      header?: never;
+      path?: never;
+      cookie?: never;
+    };
+    get?: never;
+    put?: never;
+    /**
+     * Inject Fault
+     * @description Inject a simulated SIL fault (`F01`-`F13`).
+     */
+    post: operations["inject_fault_api_commands_inject_fault_post"];
+    delete?: never;
+    options?: never;
+    head?: never;
+    patch?: never;
+    trace?: never;
+  };
+  "/api/commands/clear_fault": {
+    parameters: {
+      query?: never;
+      header?: never;
+      path?: never;
+      cookie?: never;
+    };
+    get?: never;
+    put?: never;
+    /**
+     * Clear Fault
+     * @description Clear a simulated fault by ID/name or '*' for all.
+     */
+    post: operations["clear_fault_api_commands_clear_fault_post"];
     delete?: never;
     options?: never;
     head?: never;
@@ -123,6 +283,28 @@ export interface components {
       code: string;
     };
     /**
+     * BuildBlock
+     * @description Running software version metadata.
+     */
+    BuildBlock: {
+      /** Version */
+      version: string;
+      /** Commit */
+      commit: string;
+    };
+    /**
+     * ClearFaultRequest
+     * @description Parameters for clearing one or all simulated faults.
+     */
+    ClearFaultRequest: {
+      /**
+       * Fault
+       * @description Fault ID F01..F13, canonical name, or '*' for all.
+       * @default *
+       */
+      fault: string;
+    };
+    /**
      * CommandResult
      * @description Result of a command the core carried out (REQ-GW-013).
      */
@@ -160,6 +342,22 @@ export interface components {
        * @constant
        */
       status: "ok";
+    };
+    /**
+     * InjectFaultRequest
+     * @description Parameters for injecting a simulated fault (`F01`-`F13`).
+     */
+    InjectFaultRequest: {
+      /**
+       * Fault
+       * @description Fault ID F01..F13 or canonical name.
+       */
+      fault: string;
+      /**
+       * Duration S
+       * @description Fault TTL in seconds on the monotonic clock.
+       */
+      duration_s?: number | null;
     };
     /**
      * Phase
@@ -238,6 +436,26 @@ export interface components {
      */
     Role: "operator" | "maintainer" | "admin";
     /**
+     * SafeHoldBlock
+     * @description SAFE_HOLD status and checklist evaluation results (REQ-MIS-016).
+     */
+    SafeHoldBlock: {
+      /** Active */
+      active: boolean;
+      /** Reason */
+      reason?: string | null;
+      /** Passed */
+      passed: string[];
+      /** Failed */
+      failed: string[];
+      /** Acknowledged */
+      acknowledged: boolean;
+      /** Connector In Inlet */
+      connector_in_inlet: boolean;
+      /** Connector Reason */
+      connector_reason?: string | null;
+    };
+    /**
      * SessionInfo
      * @description The account of the session, without any secret (REQ-AUTH-008).
      */
@@ -247,6 +465,37 @@ export interface components {
       /** Roles */
       roles: components["schemas"]["Role"][];
     };
+    /**
+     * SimFaultEntry
+     * @description One active SIL fault entry (REQ-SIM-016).
+     */
+    SimFaultEntry: {
+      /** Fault */
+      fault: string;
+      /** Name */
+      name: string;
+      /** Code */
+      code: string;
+      /** Remaining S */
+      remaining_s: number;
+    };
+    /**
+     * SimFaultsBlock
+     * @description Currently active simulated faults; always empty on measured hardware.
+     */
+    SimFaultsBlock: {
+      /** Active */
+      active: components["schemas"]["SimFaultEntry"][];
+    };
+    SupervisionBlock: {
+      [key: string]: unknown;
+    };
+    /**
+     * SupervisionLevel
+     * @description Supervision level matching contracts/asyncapi.yaml.
+     * @enum {string}
+     */
+    SupervisionLevel: "OK" | "SLOW" | "HOLD" | "STOP" | "ESTOP";
     /**
      * TelemetryData
      * @description One telemetry snapshot (REQ-GW-016), alike on /api/ws and over REST.
@@ -261,16 +510,28 @@ export interface components {
       phase:
         | components["schemas"]["PhaseBlock"]
         | components["schemas"]["BlockUnavailable"];
-      safe_hold: components["schemas"]["BlockUnavailable"];
-      supervision: components["schemas"]["BlockUnavailable"];
+      /** Safe Hold */
+      safe_hold:
+        | components["schemas"]["SafeHoldBlock"]
+        | components["schemas"]["BlockUnavailable"];
+      /** Supervision */
+      supervision:
+        | components["schemas"]["SupervisionBlock"]
+        | components["schemas"]["BlockUnavailable"];
       session: components["schemas"]["BlockUnavailable"];
       lot: components["schemas"]["BlockUnavailable"];
       motion: components["schemas"]["BlockUnavailable"];
       devices: components["schemas"]["BlockUnavailable"];
       perception: components["schemas"]["BlockUnavailable"];
-      sim_faults: components["schemas"]["BlockUnavailable"];
+      /** Sim Faults */
+      sim_faults:
+        | components["schemas"]["SimFaultsBlock"]
+        | components["schemas"]["BlockUnavailable"];
       health: components["schemas"]["BlockUnavailable"];
-      build: components["schemas"]["BlockUnavailable"];
+      /** Build */
+      build:
+        | components["schemas"]["BuildBlock"]
+        | components["schemas"]["BlockUnavailable"];
     };
     /**
      * ProblemCode
@@ -284,7 +545,14 @@ export interface components {
       | "err.internal"
       | "err.not_ready"
       | "cmd.bad_params"
-      | "cmd.unknown";
+      | "cmd.unknown"
+      | "cmd.resume.estop_latched"
+      | "cmd.safehold.not_holding"
+      | "cmd.safehold.blocked"
+      | "cmd.stuck.not_stuck"
+      | "cmd.fault.real_adapter"
+      | "cmd.calib.degenerate_geometry"
+      | "gate.hold_active";
     /**
      * Problem
      * @description Problem details (RFC 9457) with the catalogue code and its parameters.
@@ -458,6 +726,399 @@ export interface operations {
       };
       /** @description `err.auth.required`: Not signed in or the session has expired */
       401: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content: {
+          "application/problem+json": components["schemas"]["Problem"];
+        };
+      };
+      /** @description `err.internal`: Internal system error */
+      500: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content: {
+          "application/problem+json": components["schemas"]["Problem"];
+        };
+      };
+    };
+  };
+  hold_api_commands_hold_post: {
+    parameters: {
+      query?: never;
+      header?: never;
+      path?: never;
+      cookie?: never;
+    };
+    requestBody?: never;
+    responses: {
+      /** @description Successful Response */
+      200: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content: {
+          "application/json": components["schemas"]["CommandResult"];
+        };
+      };
+      /** @description `err.auth.required`: Not signed in or the session has expired */
+      401: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content: {
+          "application/problem+json": components["schemas"]["Problem"];
+        };
+      };
+      /** @description `err.internal`: Internal system error */
+      500: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content: {
+          "application/problem+json": components["schemas"]["Problem"];
+        };
+      };
+    };
+  };
+  resume_api_commands_resume_post: {
+    parameters: {
+      query?: never;
+      header?: never;
+      path?: never;
+      cookie?: never;
+    };
+    requestBody?: never;
+    responses: {
+      /** @description Successful Response */
+      200: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content: {
+          "application/json": components["schemas"]["CommandResult"];
+        };
+      };
+      /** @description `err.auth.required`: Not signed in or the session has expired */
+      401: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content: {
+          "application/problem+json": components["schemas"]["Problem"];
+        };
+      };
+      /** @description `cmd.resume.estop_latched`: Hardware emergency stop latch not reset */
+      409: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content: {
+          "application/problem+json": components["schemas"]["Problem"];
+        };
+      };
+      /** @description `err.internal`: Internal system error */
+      500: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content: {
+          "application/problem+json": components["schemas"]["Problem"];
+        };
+      };
+    };
+  };
+  ack_safe_hold_api_commands_ack_safe_hold_post: {
+    parameters: {
+      query?: never;
+      header?: never;
+      path?: never;
+      cookie?: never;
+    };
+    requestBody?: never;
+    responses: {
+      /** @description Successful Response */
+      200: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content: {
+          "application/json": components["schemas"]["CommandResult"];
+        };
+      };
+      /** @description `err.auth.required`: Not signed in or the session has expired */
+      401: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content: {
+          "application/problem+json": components["schemas"]["Problem"];
+        };
+      };
+      /** @description `cmd.safehold.not_holding`: The machine is not in SAFE_HOLD; `cmd.safehold.blocked`: The SAFE_HOLD checklist has not passed */
+      409: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content: {
+          "application/problem+json": components["schemas"]["Problem"];
+        };
+      };
+      /** @description `err.internal`: Internal system error */
+      500: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content: {
+          "application/problem+json": components["schemas"]["Problem"];
+        };
+      };
+    };
+  };
+  connector_confirmed_out_api_commands_connector_confirmed_out_post: {
+    parameters: {
+      query?: never;
+      header?: never;
+      path?: never;
+      cookie?: never;
+    };
+    requestBody?: never;
+    responses: {
+      /** @description Successful Response */
+      200: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content: {
+          "application/json": components["schemas"]["CommandResult"];
+        };
+      };
+      /** @description `err.auth.required`: Not signed in or the session has expired */
+      401: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content: {
+          "application/problem+json": components["schemas"]["Problem"];
+        };
+      };
+      /** @description `cmd.safehold.not_holding`: The machine is not in SAFE_HOLD */
+      409: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content: {
+          "application/problem+json": components["schemas"]["Problem"];
+        };
+      };
+      /** @description `err.internal`: Internal system error */
+      500: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content: {
+          "application/problem+json": components["schemas"]["Problem"];
+        };
+      };
+    };
+  };
+  connector_confirmed_in_api_commands_connector_confirmed_in_post: {
+    parameters: {
+      query?: never;
+      header?: never;
+      path?: never;
+      cookie?: never;
+    };
+    requestBody?: never;
+    responses: {
+      /** @description Successful Response */
+      200: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content: {
+          "application/json": components["schemas"]["CommandResult"];
+        };
+      };
+      /** @description `err.auth.required`: Not signed in or the session has expired */
+      401: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content: {
+          "application/problem+json": components["schemas"]["Problem"];
+        };
+      };
+      /** @description `cmd.safehold.not_holding`: The machine is not in SAFE_HOLD */
+      409: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content: {
+          "application/problem+json": components["schemas"]["Problem"];
+        };
+      };
+      /** @description `err.internal`: Internal system error */
+      500: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content: {
+          "application/problem+json": components["schemas"]["Problem"];
+        };
+      };
+    };
+  };
+  ack_stuck_api_commands_ack_stuck_post: {
+    parameters: {
+      query?: never;
+      header?: never;
+      path?: never;
+      cookie?: never;
+    };
+    requestBody?: never;
+    responses: {
+      /** @description Successful Response */
+      200: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content: {
+          "application/json": components["schemas"]["CommandResult"];
+        };
+      };
+      /** @description `err.auth.required`: Not signed in or the session has expired */
+      401: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content: {
+          "application/problem+json": components["schemas"]["Problem"];
+        };
+      };
+      /** @description `cmd.stuck.not_stuck`: The machine is not in CONNECTOR_STUCK */
+      409: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content: {
+          "application/problem+json": components["schemas"]["Problem"];
+        };
+      };
+      /** @description `err.internal`: Internal system error */
+      500: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content: {
+          "application/problem+json": components["schemas"]["Problem"];
+        };
+      };
+    };
+  };
+  inject_fault_api_commands_inject_fault_post: {
+    parameters: {
+      query?: never;
+      header?: never;
+      path?: never;
+      cookie?: never;
+    };
+    requestBody: {
+      content: {
+        "application/json": components["schemas"]["InjectFaultRequest"];
+      };
+    };
+    responses: {
+      /** @description Successful Response */
+      200: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content: {
+          "application/json": components["schemas"]["CommandResult"];
+        };
+      };
+      /** @description `err.auth.required`: Not signed in or the session has expired */
+      401: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content: {
+          "application/problem+json": components["schemas"]["Problem"];
+        };
+      };
+      /** @description `cmd.fault.real_adapter`: Simulated faults cannot be injected or cleared while a real adapter runs */
+      409: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content: {
+          "application/problem+json": components["schemas"]["Problem"];
+        };
+      };
+      /** @description `cmd.bad_params`: Command parameters missing, mistyped or out of range */
+      422: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content: {
+          "application/problem+json": components["schemas"]["Problem"];
+        };
+      };
+      /** @description `err.internal`: Internal system error */
+      500: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content: {
+          "application/problem+json": components["schemas"]["Problem"];
+        };
+      };
+    };
+  };
+  clear_fault_api_commands_clear_fault_post: {
+    parameters: {
+      query?: never;
+      header?: never;
+      path?: never;
+      cookie?: never;
+    };
+    requestBody: {
+      content: {
+        "application/json": components["schemas"]["ClearFaultRequest"];
+      };
+    };
+    responses: {
+      /** @description Successful Response */
+      200: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content: {
+          "application/json": components["schemas"]["CommandResult"];
+        };
+      };
+      /** @description `err.auth.required`: Not signed in or the session has expired */
+      401: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content: {
+          "application/problem+json": components["schemas"]["Problem"];
+        };
+      };
+      /** @description `cmd.fault.real_adapter`: Simulated faults cannot be injected or cleared while a real adapter runs */
+      409: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content: {
+          "application/problem+json": components["schemas"]["Problem"];
+        };
+      };
+      /** @description `cmd.bad_params`: Command parameters missing, mistyped or out of range */
+      422: {
         headers: {
           [name: string]: unknown;
         };
