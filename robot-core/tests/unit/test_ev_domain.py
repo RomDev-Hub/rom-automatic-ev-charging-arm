@@ -7,6 +7,10 @@ import math
 import numpy as np
 import pytest
 
+from robot_core.arm import (
+    characteristic_condition_number,
+    ray_box_scale_step,
+)
 from robot_core.calibration import (
     PinholeModel,
     PoseHistoryBuffer,
@@ -126,3 +130,20 @@ def test_pinhole_scaling_se3_interp_pose_history_and_calib_guards() -> None:
     assert _rotation_error_deg(x_est[:3, :3], x_true[:3, :3]) < 1e-7
     with pytest.raises(ValueError, match="at least 2"):
         solve_hand_eye_park_martin([np.eye(4)], [np.eye(4)])
+
+
+def test_ray_box_step_keeps_direction_and_condition_number() -> None:
+    # Ray-box uniform scaling preserves direction under joint saturation.
+    q = [0.0, -1.5, 2.0, 0.0, 0.0, 0.0]
+    dq = [0.40, 0.10, 0.20, 0.05, -0.05, 0.0]
+    lo = [-3.0] * 6
+    hi = [0.12, 3.0, 3.0, 3.0, 3.0, 3.0]
+    res = ray_box_scale_step(q, dq, lo, hi, max_step_rad=0.25)
+    assert res.saturated is True
+    step = np.asarray(res.next_q_rad) - np.asarray(q)
+    cos_dir = float(np.dot(step, dq) / (np.linalg.norm(step) * np.linalg.norm(dq)))
+    assert math.isclose(cos_dir, 1.0, rel_tol=1e-9)
+
+    jac = np.diag([1.0, 1.0, 1.0, 2.5, 2.5, 2.5])
+    cond = characteristic_condition_number(jac, characteristic_length_m=0.38)
+    assert math.isclose(cond, 1.0 / (2.5 * 0.38), rel_tol=1e-9)
