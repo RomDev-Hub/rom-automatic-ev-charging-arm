@@ -1,0 +1,128 @@
+"""Unit tests for the ported EV charging domain modules in `robot_core`."""
+
+from __future__ import annotations
+
+import math
+
+import numpy as np
+import pytest
+
+from robot_core.calibration import (
+    PinholeModel,
+    PoseHistoryBuffer,
+    fov_deg_from_fx,
+    se3_exp,
+    se3_interpolate,
+    se3_log,
+    solve_hand_eye_from_observations,
+    solve_hand_eye_park_martin,
+    validate_floor_marker_geometry,
+)
+
+
+def _rotation_error_deg(r_a: np.ndarray, r_b: np.ndarray) -> float:
+    trace_val = float(np.clip(0.5 * (np.trace(r_a.T @ r_b) - 1.0), -1.0, 1.0))
+    return math.degrees(math.acos(trace_val))
+
+
+def test_pinhole_scaling_se3_interp_pose_history_and_calib_guards() -> None:
+    cam = PinholeModel(
+        width=1280,
+        height=720,
+        fx=920.0,
+        fy=918.0,
+        cx=640.0,
+        cy=360.0,
+        k1=-0.28,
+        k2=0.09,
+        p1=0.0015,
+        p2=-0.0012,
+        k3=-0.015,
+    )
+    half = cam.scaled(640, 360)
+    assert math.isclose(half.fx, 460.0, rel_tol=1e-9)
+    assert math.isclose(
+        half.horizontal_fov_deg, fov_deg_from_fx(460.0, 640), rel_tol=1e-9
+    )
+    assert math.isclose(half.horizontal_fov_deg, cam.horizontal_fov_deg, rel_tol=1e-9)
+
+    pt_cam = np.array([0.32, -0.18, 0.95], dtype=np.float64)
+    uv = cam.project(pt_cam)
+    ray = cam.pixel_to_ray(float(uv[0]), float(uv[1]))
+    assert np.allclose(ray, pt_cam / float(np.linalg.norm(pt_cam)), atol=1e-9)
+
+    uv_undist = cam.undistort(float(uv[0]), float(uv[1]))
+    uv_reproj = cam.project(
+        [(uv_undist[0] - cam.cx) / cam.fx, (uv_undist[1] - cam.cy) / cam.fy, 1.0]
+    )
+    assert np.allclose(uv_reproj, uv, atol=1e-6)
+
+    for twist in (
+        [0.0, 0.0, 0.0, 0.0, 0.0, 0.0],
+        [0.1, -0.2, 0.3, 1e-10, -2e-10, 5e-11],
+        [0.4, -0.15, 0.25, 0.35, -0.7, 1.1],
+        [0.2, -0.3, 0.1, math.pi - 1e-7, 0.0, 0.0],
+    ):
+        t_mat = se3_exp(twist)
+        assert np.allclose(se3_exp(se3_log(t_mat)), t_mat, atol=1e-9)
+
+    # Near-180 deg SE(3) interpolation maintains machine-precision orthogonality.
+    t_pi = se3_exp([0.2, -0.4, 0.6, math.pi - 1.5e-5, 0.0, 0.0])
+    t_mid = se3_interpolate(np.eye(4), t_pi, 0.5)
+    assert np.max(np.abs(t_mid[:3, :3].T @ t_mid[:3, :3] - np.eye(3))) < 1e-14
+    assert math.isclose(
+        _rotation_error_deg(np.eye(3), t_mid[:3, :3]), 90.0, abs_tol=1e-3
+    )
+
+    # PoseHistoryBuffer midpoint interpolation.
+    phb = PoseHistoryBuffer(maxlen=8)
+    t_rot90 = se3_exp([0.0, 0.0, 0.0, 0.0, 0.0, math.pi / 2.0])
+    t_rot90[:3, 3] = [2.0, 1.0, 1.5]
+    t0 = np.eye(4, dtype=np.float64)
+    t0[:3, 3] = [1.0, 0.0, 0.5]
+    phb.push(10.0, 1.0, (0.0,) * 6, t0, t0)
+    phb.push(11.0, 2.0, (1.0,) * 6, t_rot90, t_rot90)
+    sample = phb.lookup(10.5)
+    assert sample is not None
+    assert math.isclose(sample.rail_m, 1.5, abs_tol=1e-9)
+    assert np.allclose(sample.cam_pose[:3, 3], [1.5, 0.5, 1.0], atol=1e-9)
+    assert math.isclose(
+        _rotation_error_deg(
+            sample.cam_pose[:3, :3], se3_exp([0, 0, 0, 0, 0, math.pi / 4.0])[:3, :3]
+        ),
+        0.0,
+        abs_tol=1e-6,
+    )
+
+    # Degenerate floor marker geometry rejection (< 0.25 m^2 or z < 0.20 m).
+    ok_wide, code_wide = validate_floor_marker_geometry(
+        [1.0, 2.0, 3.0], [(0.0, 0.0), (1.0, 0.0), (1.0, 1.0), (0.0, 1.0)]
+    )
+    assert ok_wide and code_wide is None
+    ok_narrow, code_narrow = validate_floor_marker_geometry(
+        [1.0, 2.0, 3.0], [(0.0, 0.0), (0.2, 0.0), (0.2, 0.05)]
+    )
+    assert not ok_narrow and code_narrow == "cmd.calib.degenerate_geometry"
+    ok_low_z, code_low_z = validate_floor_marker_geometry(
+        [1.0, 2.0, 0.15], [(0.0, 0.0), (1.0, 0.0), (1.0, 1.0)]
+    )
+    assert not ok_low_z and code_low_z == "cmd.calib.degenerate_geometry"
+
+    # Park-Martin hand-eye recovery.
+    x_true = se3_exp([0.045, -0.062, 0.088, 0.12, -0.08, 1.52])
+    t_base_world = se3_exp([0.85, 0.65, 0.45, -0.25, 0.18, -1.1])
+    twists = [
+        [0.10, -0.10, 0.55, 0.25, -0.15, 0.10],
+        [0.22, 0.12, 0.60, -0.30, 0.22, -0.45],
+        [-0.12, 0.18, 0.58, 0.15, 0.35, 0.60],
+        [0.05, -0.22, 0.52, -0.20, -0.32, 0.85],
+        [0.18, 0.05, 0.64, 0.38, 0.10, -0.75],
+        [-0.08, -0.05, 0.56, -0.12, 0.28, 0.35],
+    ]
+    g_list = [se3_exp(tw) for tw in twists]
+    c_list = [np.linalg.inv(x_true) @ np.linalg.inv(g) @ t_base_world for g in g_list]
+    x_est = solve_hand_eye_from_observations(g_list, c_list)
+    assert np.allclose(x_est[:3, 3], x_true[:3, 3], atol=1e-9)
+    assert _rotation_error_deg(x_est[:3, :3], x_true[:3, :3]) < 1e-7
+    with pytest.raises(ValueError, match="at least 2"):
+        solve_hand_eye_park_martin([np.eye(4)], [np.eye(4)])
