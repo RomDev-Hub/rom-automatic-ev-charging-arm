@@ -30,11 +30,97 @@ from robot_core.motion import (
     flange_target_pose,
     select_optimal_rail,
 )
+from robot_core.perception import (
+    body_to_world,
+    load_connector_catalog,
+    load_vehicle_catalog,
+    outward_normal,
+    port_target_frame,
+    rear_offset_port_spheres,
+    vehicle_up,
+)
 
 
 def _rotation_error_deg(r_a: np.ndarray, r_b: np.ndarray) -> float:
     trace_val = float(np.clip(0.5 * (np.trace(r_a.T @ r_b) - 1.0), -1.0, 1.0))
     return math.degrees(math.acos(trace_val))
+
+
+def test_vehicle_and_connector_catalog_parity() -> None:
+    connectors = load_connector_catalog()
+    vehicles = load_vehicle_catalog()
+
+    assert set(connectors) == {"CCS2", "CCS1", "TYPE2", "CHADEMO", "NACS", "GBT"}
+    assert connectors["CCS2"].modeled is True
+    assert connectors["CHADEMO"].modeled is False
+    assert connectors["NACS"].modeled is False
+    assert connectors["GBT"].modeled is False
+
+    assert len(vehicles) == 12
+    assert vehicles["vinfast/vf8"].connector == "CCS2"
+    assert vehicles["tesla/model3"].connector == "CCS2"
+    assert vehicles["renault/zoe"].connector == "CCS2"
+    assert vehicles["renault/zoe"].serviceable is True
+    assert vehicles["nissan/leaf"].serviceable is False
+
+    for spec in vehicles.values():
+        assert spec.connector in connectors
+        assert spec.ac_connector in connectors
+        assert spec.battery_kwh > 0.0
+        assert spec.max_charge_kw > 0.0
+        assert all(d > 0.0 for d in spec.dims_m)
+
+
+def test_body_to_world_and_port_target_frame_with_pitch_roll() -> None:
+    vehicles = load_vehicle_catalog()
+    vf8 = vehicles["vinfast/vf8"]
+
+    # Flat parked vehicle along +X world: left-side port faces +Y world.
+    frame_flat = port_target_frame(vf8, center_xy=(0.0, 2.0), yaw_rad=0.0)
+    assert np.allclose(frame_flat[:3, 3], [0.957, 2.947, 0.840], atol=1e-9)
+    assert np.allclose(frame_flat[:3, 2], [0.0, -1.0, 0.0], atol=1e-9)
+    assert np.allclose(frame_flat[:3, 1], [0.0, 0.0, 1.0], atol=1e-9)
+    assert math.isclose(float(np.linalg.det(frame_flat[:3, :3])), 1.0, abs_tol=1e-9)
+
+    # Pitched and rolled vehicle preserves SE(3) orthogonality and rotated keying.
+    yaw = math.radians(25.0)
+    pitch = math.radians(4.5)
+    roll = math.radians(-3.0)
+    frame_tilted = port_target_frame(
+        vf8, center_xy=(0.4, 2.1), yaw_rad=yaw, pitch_rad=pitch, roll_rad=roll
+    )
+    rot = frame_tilted[:3, :3]
+    assert np.allclose(rot.T @ rot, np.eye(3), atol=1e-9)
+    assert math.isclose(float(np.linalg.det(rot)), 1.0, abs_tol=1e-9)
+
+    n_out = outward_normal(vf8.port_side, yaw_rad=yaw, pitch_rad=pitch, roll_rad=roll)
+    up_w = vehicle_up(yaw_rad=yaw, pitch_rad=pitch, roll_rad=roll)
+    assert np.allclose(frame_tilted[:3, 2], -n_out, atol=1e-9)
+    assert float(np.dot(frame_tilted[:3, 1], up_w)) > 0.99
+    assert np.allclose(
+        frame_tilted[:3, 3],
+        body_to_world(vf8.port_body_m, (0.4, 2.1), yaw, pitch_rad=pitch, roll_rad=roll),
+        atol=1e-9,
+    )
+
+    with pytest.raises(ValueError, match="port_side"):
+        outward_normal("top", 0.0)
+
+
+def test_rear_offset_port_spheres_shifts_instead_of_dropping() -> None:
+    spheres = np.array(
+        [
+            [1.0, 0.96, 0.78, 0.25],  # near port -> must shift inward
+            [2.5, 0.96, 0.78, 0.25],  # far -> unchanged
+        ],
+        dtype=np.float64,
+    )
+    shifted = rear_offset_port_spheres(
+        spheres, port_point=[1.0, 0.96, 0.78], outward_norm=[0.0, 1.0, 0.0]
+    )
+    assert shifted.shape == (2, 4)
+    assert math.isclose(float(shifted[0, 1]), 0.84, abs_tol=1e-9)
+    assert np.allclose(shifted[1], spheres[1])
 
 
 def test_pinhole_scaling_se3_interp_pose_history_and_calib_guards() -> None:
