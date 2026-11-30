@@ -7,6 +7,7 @@ import math
 import numpy as np
 import pytest
 
+from robot_core.adapters.sim import ImpedanceGains, SecondOrderImpedance
 from robot_core.arm import (
     characteristic_condition_number,
     ray_box_scale_step,
@@ -154,6 +155,41 @@ def test_ray_box_step_keeps_direction_and_condition_number() -> None:
     jac = np.diag([1.0, 1.0, 1.0, 2.5, 2.5, 2.5])
     cond = characteristic_condition_number(jac, characteristic_length_m=0.38)
     assert math.isclose(cond, 1.0 / (2.5 * 0.38), rel_tol=1e-9)
+
+
+def test_sim_compliance_clamps_offset_and_rotates_wrench() -> None:
+    # Rotated wrench & released axial spring when pushing force in SIM compliance.
+    imp = SecondOrderImpedance(ImpedanceGains())
+    for _ in range(200):
+        off = imp.step([30.0, -25.0, 120.0, 1.5, -1.2, 2.0], dt=1.0 / 15.0)
+        assert np.all(np.isfinite(off))
+        assert np.all(np.abs(off[:3]) <= imp.gains.max_trans_offset_m + 1e-12)
+
+    # Anti-windup zeros outward axial velocity once saturated against the cap.
+    assert math.isclose(float(imp.velocity[2]), 0.0, abs_tol=1e-12)
+
+    imp.reset()
+    cmd = np.eye(4, dtype=np.float64)
+    conn_rot = se3_exp([0.0, 0.0, 0.0, 0.0, 0.0, math.pi / 2.0])
+    # Connector-frame +X force maps to command-frame +Y after +90 deg Z rotation;
+    # axial setpoint 35 N with K_z=0 drives forward past spring equilibrium (>20 mm).
+    t_moved = imp.apply_to_pose(
+        cmd,
+        [10.0, 0.0, -10.0, 0.0, 0.0, 0.0],
+        dt=1.0 / 15.0,
+        conn_pose=conn_rot,
+        axial_force_setpoint_n=35.0,
+    )
+    for _ in range(30):
+        t_moved = imp.apply_to_pose(
+            cmd,
+            [10.0, 0.0, -10.0, 0.0, 0.0, 0.0],
+            dt=1.0 / 15.0,
+            conn_pose=conn_rot,
+            axial_force_setpoint_n=35.0,
+        )
+    assert float(t_moved[1, 3]) > 0.001
+    assert float(t_moved[2, 3]) > 0.020
 
 
 def test_motion_standoffs_spiral_and_rail_branch_gate() -> None:
