@@ -13,7 +13,7 @@ dependencies = [
   # Chỉ khai cho Linux vì PyPI không có wheel Pinocchio cho Windows (ADR 0008).
   "pin>=4.1.0; sys_platform == 'linux'",
   # Chỉ adapter UR dùng, chạy trên Linux; PyPI không có wheel cho Python 3.14 nên luôn build từ source (ADR 0008).
-  "ur_rtde==1.6.5; sys_platform == 'linux'",
+  "ur_rtde==1.6.6; sys_platform == 'linux'",
   "uvicorn[standard]>=0.54.0",
 ]
 
